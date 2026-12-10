@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ভিডিও কাটার</title>
+<title>Video Cutter</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#eee}
@@ -27,25 +27,25 @@ input[type=file]{display:none}
 </style>
 </head>
 <body><main>
-<h1>🎬 ভিডিও কাটার</h1>
-<label class="btn b" style="display:block">📂 ভিডিও বেছে নিন<input type="file" id="file" accept="video/*"></label>
+<h1>🎬 Video Cutter</h1>
+<label class="btn b" style="display:block">📂 Open video<input type="file" id="file" accept="video/*"></label>
 <div id="ed" hidden>
 <video id="v" playsinline></video>
 <div class="tl" id="tl"><div class="ph" id="ph"></div></div>
-<div id="time">0.0 / 0.0 সে.</div>
+<div id="time">0.0 / 0.0s</div>
 <div class="row">
-<button id="back">⏪ ১ সে.</button><button id="play">▶️ চালান</button><button id="fwd">১ সে. ⏩</button>
+<button id="back">⏪ 1s</button><button id="play">▶️ Play</button><button id="fwd">1s ⏩</button>
 </div>
 <div class="row">
-<button class="r" id="cutStart">✂️ শুরু থেকে এখান পর্যন্ত বাদ</button>
-<button class="r" id="cutEnd">✂️ এখান থেকে শেষ পর্যন্ত বাদ</button>
+<button class="r" id="cutStart">✂️ Cut before</button>
+<button class="r" id="cutEnd">✂️ Cut after</button>
 </div>
 <div class="row">
-<button class="y" id="mark">🟡 মাঝের অংশ: বাদ শুরু এখানে</button>
+<button class="y" id="mark">🟡 Cut from here</button>
 </div>
-<p class="hint">সবুজ = থাকবে, লাল = বাদ যাবে। মাঝের অংশ বাদ দিতে: যেখান থেকে বাদ দেবেন সেখানে হলুদ বোতাম চাপুন, তারপর যেখানে শেষ সেখানে আবার চাপুন। "চালান" চাপলে বাদের অংশগুলো লাফিয়ে যায় — প্রিভিউ দেখে নিন।</p>
+<p class="hint">Green = keep, red = cut.</p>
 <ul id="list"></ul>
-<div class="row"><button class="g" id="exp">💾 কাটা ভিডিও সেভ করুন</button></div>
+<div class="row"><button class="g" id="exp">💾 Save</button></div>
 <div id="msg"></div>
 </div>
 </main>
@@ -70,19 +70,19 @@ function render(){
   if(pending!=null){const d=document.createElement('div');d.className='pend';d.style.left=pending/dur*100+'%';tl.insertBefore(d,ph);}
   $('list').innerHTML='';
   merged().forEach(([a,b])=>{const li=document.createElement('li');
-    li.innerHTML=`<span>✂️ ${f(a)} → ${f(b)} সে.</span>`;const x=document.createElement('button');x.textContent='❌';
+    li.innerHTML=`<span>✂️ ${f(a)} → ${f(b)}s</span>`;const x=document.createElement('button');x.textContent='❌';
     x.onclick=()=>{cuts=cuts.filter(c=>!(c[0]>=a&&c[1]<=b));render();};li.appendChild(x);$('list').appendChild(li);});
   const kept=keeps().reduce((s,[a,b])=>s+b-a,0);
-  $('mark').textContent=pending==null?'🟡 মাঝের অংশ: বাদ শুরু এখানে':`🟡 বাদ শেষ এখানে (শুরু ${f(pending)} সে.)`;
-  $('msg').textContent=dur?`ফাইনাল ভিডিও হবে ${f(kept)} সেকেন্ডের`:'';
+  $('mark').textContent=pending==null?'🟡 Cut from here':`🟡 Cut to here (from ${f(pending)}s)`;
+  $('msg').textContent=dur?`Final: ${f(kept)}s`:'';
 }
 function tick(){
-  if(dur){ph.style.left=v.currentTime/dur*100+'%';$('time').textContent=`${f(v.currentTime)} / ${f(dur)} সে.`;
+  if(dur){ph.style.left=v.currentTime/dur*100+'%';$('time').textContent=`${f(v.currentTime)} / ${f(dur)}s`;
     if(!exporting&&!v.paused){const c=merged().find(([a,b])=>v.currentTime>=a&&v.currentTime<b-0.02);
       if(c){if(c[1]>=dur-0.05){v.pause();}else v.currentTime=c[1];}}}
   requestAnimationFrame(tick);}
 tick();
-v.onplay=()=>$('play').textContent='⏸️ থামান';v.onpause=()=>$('play').textContent='▶️ চালান';
+v.onplay=()=>$('play').textContent='⏸️ Pause';v.onpause=()=>$('play').textContent='▶️ Play';
 
 function seekFromEvent(e){const r=tl.getBoundingClientRect();v.currentTime=Math.min(dur,Math.max(0,(e.clientX-r.left)/r.width*dur));}
 tl.onpointerdown=e=>{seekFromEvent(e);tl.setPointerCapture(e.pointerId);tl.onpointermove=seekFromEvent;};
@@ -98,8 +98,8 @@ $('mark').onclick=()=>{const t=v.currentTime;if(pending==null)pending=t;else{if(
 
 const wait=(el,ev)=>new Promise(r=>el.addEventListener(ev,r,{once:true}));
 $('exp').onclick=async()=>{
-  const ks=keeps();if(!ks.length){alert('কিছুই বাকি নেই!');return;}
-  if(!window.MediaRecorder){alert('এই ব্রাউজারে সেভ করা যায় না। Chrome ব্যবহার করুন।');return;}
+  const ks=keeps();if(!ks.length){alert('Nothing left!');return;}
+  if(!window.MediaRecorder){alert('Saving not supported here. Use Chrome.');return;}
   audio();exporting=true;v.pause();document.querySelectorAll('button').forEach(b=>b.disabled=true);
   const cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;const g=cv.getContext('2d');
   const stream=cv.captureStream(30);const dest=actx.createMediaStreamDestination();asrc.connect(dest);
@@ -115,14 +115,14 @@ $('exp').onclick=async()=>{
       v.currentTime=a;await wait(v,'seeked');g.drawImage(v,0,0,cv.width,cv.height);
       if(i===0)rec.start();else rec.resume();
       await v.play();
-      await new Promise(r=>{(function chk(){$('msg').textContent=`সেভ হচ্ছে... ${Math.round((done+v.currentTime-a)/total*100)}%`;
+      await new Promise(r=>{(function chk(){$('msg').textContent=`Saving... ${Math.round((done+v.currentTime-a)/total*100)}%`;
         if(v.currentTime>=b-0.03||v.ended)r();else requestAnimationFrame(chk);})();});
       v.pause();rec.pause();done+=b-a;}
     const stopped=wait(rec,'stop');rec.stop();await stopped;
     const blob=new Blob(chunks,{type:rec.mimeType||mime});const ext=(rec.mimeType||mime).includes('mp4')?'mp4':'webm';
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='edited-'+Date.now()+'.'+ext;a.click();
-    $('msg').textContent=`✅ সেভ হয়েছে (${ext})। ডাউনলোড ফোল্ডারে দেখুন।`;
-  }catch(err){$('msg').textContent='সমস্যা: '+err.message;}
+    $('msg').textContent=`✅ Saved (${ext})`;
+  }catch(err){$('msg').textContent='Error: '+err.message;}
   drawing=false;asrc.disconnect(dest);exporting=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);
 };
 </script>
