@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ভিডিও কাটার</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#eee}
+main{max-width:820px;margin:auto;padding:14px}
+h1{font-size:20px;margin:6px 0 12px}
+video{width:100%;max-height:55vh;background:#000;border-radius:8px}
+.tl{position:relative;height:44px;background:#2a7a3a;border-radius:6px;margin:10px 0;cursor:pointer;touch-action:none;overflow:hidden}
+.cut{position:absolute;top:0;bottom:0;background:#c0392b;opacity:.9}
+.pend{position:absolute;top:0;bottom:0;width:3px;background:#f1c40f}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button,label.btn{flex:1 1 auto;padding:12px 10px;font-size:15px;border:0;border-radius:8px;background:#333;color:#fff;cursor:pointer;text-align:center}
+button:disabled{opacity:.4}
+.y{background:#b9770e}.r{background:#a93226}.g{background:#1e8449}.b{background:#2471a3}
+#time{font-variant-numeric:tabular-nums;font-size:15px}
+ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;align-items:center;background:#222;margin:4px 0;padding:6px 10px;border-radius:6px}
+li button{flex:0;padding:6px 10px}
+.hint{color:#aaa;font-size:13px}
+input[type=file]{display:none}
+#msg{margin:8px 0;color:#f1c40f}
+</style>
+</head>
+<body><main>
+<h1>🎬 ভিডিও কাটার</h1>
+<label class="btn b" style="display:block">📂 ভিডিও বেছে নিন<input type="file" id="file" accept="video/*"></label>
+<div id="ed" hidden>
+<video id="v" playsinline></video>
+<div class="tl" id="tl"><div class="ph" id="ph"></div></div>
+<div id="time">0.0 / 0.0 সে.</div>
+<div class="row">
+<button id="back">⏪ ১ সে.</button><button id="play">▶️ চালান</button><button id="fwd">১ সে. ⏩</button>
+</div>
+<div class="row">
+<button class="r" id="cutStart">✂️ শুরু থেকে এখান পর্যন্ত বাদ</button>
+<button class="r" id="cutEnd">✂️ এখান থেকে শেষ পর্যন্ত বাদ</button>
+</div>
+<div class="row">
+<button class="y" id="mark">🟡 মাঝের অংশ: বাদ শুরু এখানে</button>
+</div>
+<p class="hint">সবুজ = থাকবে, লাল = বাদ যাবে। মাঝের অংশ বাদ দিতে: যেখান থেকে বাদ দেবেন সেখানে হলুদ বোতাম চাপুন, তারপর যেখানে শেষ সেখানে আবার চাপুন। "চালান" চাপলে বাদের অংশগুলো লাফিয়ে যায় — প্রিভিউ দেখে নিন।</p>
+<ul id="list"></ul>
+<div class="row"><button class="g" id="exp">💾 কাটা ভিডিও সেভ করুন</button></div>
+<div id="msg"></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const v=$('v'),tl=$('tl'),ph=$('ph');
+let cuts=[],pending=null,dur=0,exporting=false,actx,asrc;
+const f=t=>t.toFixed(1);
+
+$('file').onchange=e=>{const fl=e.target.files[0];if(!fl)return;
+  v.src=URL.createObjectURL(fl);cuts=[];pending=null;$('ed').hidden=false;$('msg').textContent='';};
+v.onloadedmetadata=()=>{dur=v.duration;render();};
+
+function merged(){const c=cuts.map(x=>[...x]).sort((a,b)=>a[0]-b[0]),o=[];
+  for(const x of c){if(o.length&&x[0]<=o[o.length-1][1])o[o.length-1][1]=Math.max(o[o.length-1][1],x[1]);else o.push(x);}return o;}
+function keeps(){const k=[];let p=0;for(const [a,b] of merged()){if(a>p)k.push([p,a]);p=Math.max(p,b);}if(p<dur)k.push([p,dur]);return k.filter(x=>x[1]-x[0]>0.05);}
+
+function render(){
+  tl.querySelectorAll('.cut,.pend').forEach(e=>e.remove());
+  for(const [a,b] of merged()){const d=document.createElement('div');d.className='cut';
+    d.style.left=a/dur*100+'%';d.style.width=(b-a)/dur*100+'%';tl.insertBefore(d,ph);}
+  if(pending!=null){const d=document.createElement('div');d.className='pend';d.style.left=pending/dur*100+'%';tl.insertBefore(d,ph);}
+  $('list').innerHTML='';
+  merged().forEach(([a,b])=>{const li=document.createElement('li');
+    li.innerHTML=`<span>✂️ ${f(a)} → ${f(b)} সে.</span>`;const x=document.createElement('button');x.textContent='❌';
+    x.onclick=()=>{cuts=cuts.filter(c=>!(c[0]>=a&&c[1]<=b));render();};li.appendChild(x);$('list').appendChild(li);});
+  const kept=keeps().reduce((s,[a,b])=>s+b-a,0);
+  $('mark').textContent=pending==null?'🟡 মাঝের অংশ: বাদ শুরু এখানে':`🟡 বাদ শেষ এখানে (শুরু ${f(pending)} সে.)`;
+  $('msg').textContent=dur?`ফাইনাল ভিডিও হবে ${f(kept)} সেকেন্ডের`:'';
+}
+function tick(){
+  if(dur){ph.style.left=v.currentTime/dur*100+'%';$('time').textContent=`${f(v.currentTime)} / ${f(dur)} সে.`;
+    if(!exporting&&!v.paused){const c=merged().find(([a,b])=>v.currentTime>=a&&v.currentTime<b-0.02);
+      if(c){if(c[1]>=dur-0.05){v.pause();}else v.currentTime=c[1];}}}
+  requestAnimationFrame(tick);}
+tick();
+v.onplay=()=>$('play').textContent='⏸️ থামান';v.onpause=()=>$('play').textContent='▶️ চালান';
+
+function seekFromEvent(e){const r=tl.getBoundingClientRect();v.currentTime=Math.min(dur,Math.max(0,(e.clientX-r.left)/r.width*dur));}
+tl.onpointerdown=e=>{seekFromEvent(e);tl.setPointerCapture(e.pointerId);tl.onpointermove=seekFromEvent;};
+tl.onpointerup=()=>tl.onpointermove=null;
+
+function audio(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();asrc=actx.createMediaElementSource(v);asrc.connect(actx.destination);}actx.resume();}
+$('play').onclick=()=>{audio();if(v.paused){if(v.currentTime>=dur-0.05)v.currentTime=0;v.play();}else v.pause();};
+$('back').onclick=()=>v.currentTime=Math.max(0,v.currentTime-1);
+$('fwd').onclick=()=>v.currentTime=Math.min(dur,v.currentTime+1);
+$('cutStart').onclick=()=>{if(v.currentTime>0){cuts.push([0,v.currentTime]);render();}};
+$('cutEnd').onclick=()=>{if(v.currentTime<dur){cuts.push([v.currentTime,dur]);render();}};
+$('mark').onclick=()=>{const t=v.currentTime;if(pending==null)pending=t;else{if(t!==pending)cuts.push([Math.min(t,pending),Math.max(t,pending)]);pending=null;}render();};
+
+const wait=(el,ev)=>new Promise(r=>el.addEventListener(ev,r,{once:true}));
+$('exp').onclick=async()=>{
+  const ks=keeps();if(!ks.length){alert('কিছুই বাকি নেই!');return;}
+  if(!window.MediaRecorder){alert('এই ব্রাউজারে সেভ করা যায় না। Chrome ব্যবহার করুন।');return;}
+  audio();exporting=true;v.pause();document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  const cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;const g=cv.getContext('2d');
+  const stream=cv.captureStream(30);const dest=actx.createMediaStreamDestination();asrc.connect(dest);
+  dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const types=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6});const chunks=[];
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  let drawing=true;(function draw(){g.drawImage(v,0,0,cv.width,cv.height);if(drawing)requestAnimationFrame(draw);})();
+  const total=ks.reduce((s,[a,b])=>s+b-a,0);let done=0;
+  try{
+    for(let i=0;i<ks.length;i++){const [a,b]=ks[i];
+      v.currentTime=a;await wait(v,'seeked');g.drawImage(v,0,0,cv.width,cv.height);
+      if(i===0)rec.start();else rec.resume();
+      await v.play();
+      await new Promise(r=>{(function chk(){$('msg').textContent=`সেভ হচ্ছে... ${Math.round((done+v.currentTime-a)/total*100)}%`;
+        if(v.currentTime>=b-0.03||v.ended)r();else requestAnimationFrame(chk);})();});
+      v.pause();rec.pause();done+=b-a;}
+    const stopped=wait(rec,'stop');rec.stop();await stopped;
+    const blob=new Blob(chunks,{type:rec.mimeType||mime});const ext=(rec.mimeType||mime).includes('mp4')?'mp4':'webm';
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='edited-'+Date.now()+'.'+ext;a.click();
+    $('msg').textContent=`✅ সেভ হয়েছে (${ext})। ডাউনলোড ফোল্ডারে দেখুন।`;
+  }catch(err){$('msg').textContent='সমস্যা: '+err.message;}
+  drawing=false;asrc.disconnect(dest);exporting=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);
+};
+</script>
+</body></html>
